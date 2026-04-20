@@ -1,0 +1,158 @@
+Metadata-Version: 2.4
+Name: asanappeal-ai
+Version: 0.1.0
+Summary: A runnable AI backend foundation for ASANAppeal.
+Requires-Python: >=3.12
+Description-Content-Type: text/markdown
+Requires-Dist: fastapi>=0.110.0
+Requires-Dist: uvicorn>=0.29.0
+Requires-Dist: pydantic>=2.6.0
+Requires-Dist: google-genai>=1.0.0
+Requires-Dist: openai>=1.0.0
+Requires-Dist: python-dotenv>=1.0.1
+Provides-Extra: dev
+Requires-Dist: pytest>=8.0.0; extra == "dev"
+Requires-Dist: httpx>=0.27.0; extra == "dev"
+
+# ASANAppeal AI
+
+This project is a runnable backend foundation for the AI workflow we discussed for ASANAppeal. It turns the high-level concept into an actual service with:
+
+- intake understanding
+- routing
+- priority scoring
+- appeal draft generation
+- response verification
+- explanation generation
+- human-review fallback
+
+The app now supports:
+
+- `heuristic` mode for offline-safe development
+- `gemini` mode for live structured multimodal calls through the Gemini Developer API free tier
+- `openai` mode as an optional paid-provider path
+
+## Architecture
+
+The backend is organized around the same AI capabilities we identified:
+
+1. `IntakeService`
+   - converts citizen text and evidence metadata into a structured issue
+2. `RoutingService`
+   - selects the likely institution and department
+3. `PriorityService`
+   - scores urgency and marks cases that need manual review
+4. `DraftingService`
+   - generates an editable appeal draft
+5. `VerificationService`
+   - checks same-place and issue-resolved signals against institution responses
+6. `ExplanationService`
+   - creates a human-readable explanation of what the system decided
+7. `ReviewService`
+   - pushes uncertain or risky cases into a manual-review queue
+
+## Project Layout
+
+```text
+app/
+  config.py
+  main.py
+  models/
+  providers/
+  services/
+  repository.py
+tests/
+```
+
+## Run Locally
+
+```bash
+uvicorn app.main:app --reload
+```
+
+The OpenAPI docs will be available at `http://127.0.0.1:8000/docs`.
+
+## Test
+
+```bash
+pytest
+```
+
+## Live Gemini Mode
+
+Copy [.env.example](/Users/yasinspc/Documents/Intake/.env.example) to `.env` or export the variables directly:
+
+```bash
+cp .env.example .env
+```
+
+Then put your real key into `.env` and run:
+
+```bash
+.venv/bin/uvicorn app.main:app --reload
+```
+
+Then check health:
+
+```bash
+curl http://127.0.0.1:8000/health
+```
+
+You should see `active_provider` switch to `GeminiProvider`.
+
+To create a free Gemini API key, use Google AI Studio.
+
+## Optional OpenAI Mode
+
+If you ever want to switch back to OpenAI later, set:
+
+```bash
+export ASAN_PROVIDER=openai
+export OPENAI_API_KEY=your_openai_api_key_here
+export ASAN_OPENAI_MODEL=gpt-5.4
+export ASAN_OPENAI_REASONING_EFFORT=high
+.venv/bin/uvicorn app.main:app --reload
+```
+
+## API Endpoints
+
+- `GET /health`
+- `POST /v1/intake`
+- `POST /v1/route`
+- `POST /v1/priority`
+- `POST /v1/draft`
+- `POST /v1/verify`
+- `POST /v1/explain`
+- `POST /v1/cases/process`
+- `GET /v1/cases/{case_id}`
+- `GET /v1/review-queue`
+
+## Provider Strategy
+
+`heuristic` mode gives you deterministic local behavior and no API dependency.
+
+`gemini` mode uses:
+
+- the official Google GenAI SDK
+- the Gemini Developer API free tier
+- structured parsing into Pydantic models
+- image-aware evidence handling for local image paths and `data:` URLs
+- heuristic fallback if the API call fails
+
+`openai` mode remains available and uses:
+
+- the OpenAI Python SDK
+- the Responses API
+- structured parsing into Pydantic models
+- image-aware evidence handling for local image paths, image URLs, and `data:` URLs
+- heuristic fallback if the API call fails
+
+This means the system stays usable in development, but becomes genuinely live when an API key is configured.
+
+## Suggested Next Build Steps
+
+1. Replace heuristic intake and draft generation with live multimodal model calls.
+2. Persist cases and review tasks to a real database.
+3. Add image/video storage plus signed upload URLs.
+4. Add institution and reviewer authentication.
+5. Add a frontend for citizen submission and review operations.
